@@ -671,18 +671,30 @@
       this.textContent=open?"👀 查看答案与家长提示（家长用）":"🙈 收起答案与家长提示";
     };
   }
+  function cached(){try{return localStorage.getItem("wb_daily_date")||""}catch(e){return ""}}
+  function keep(d){try{localStorage.setItem("wb_daily_date",d)}catch(e){}}
   function load(){
     if(loading)return;
+    if(!date){date=cached();render();}
     loading=true;
-    if(!date)render();
+    var done=false;
+    var timer=setTimeout(function(){
+      if(done)return;done=true;loading=false;
+      if(!date)err("网络较慢，今日练习暂时打不开，请稍后点刷新。<br>也可以直接打开固定链接。");
+    },12000);
     fetch(BASE+"latest.json?t="+Date.now(),{cache:"no-store"})
       .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()})
       .then(function(j){
+        if(done)return;done=true;clearTimeout(timer);loading=false;
         var m=String(j.url||"").match(/(\d{4}-\d{2}-\d{2})/)||String(j.date||"").match(/(\d{4}-\d{2}-\d{2})/);
         if(!m)throw new Error("bad json");
-        date=m[1];loading=false;render();
+        var got=m[1];keep(got);
+        if(got!==date||!box.querySelector(".dl-top")){date=got;render();}
       })
-      .catch(function(){loading=false;err("今日练习暂时打不开，请稍后重试。<br>固定链接：math-daily");});
+      .catch(function(){
+        if(done)return;done=true;clearTimeout(timer);loading=false;
+        if(!date)err("今日练习暂时打不开，请稍后点刷新。<br>也可以直接打开固定链接。");
+      });
   }
   var lb=document.createElement("div");
   lb.className="dl-lb";
